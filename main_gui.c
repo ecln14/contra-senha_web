@@ -200,6 +200,19 @@ static Vector2 centro_da_casa(int x, int y) {
 }
 
 // Qual letra da senha está desenhada na posição px? (-1 = nenhuma)
+// Em que posição (entre as letras) foi o toque/clique na caixa: 0 = antes da 1ª letra
+static int posicao_pelo_toque(Rectangle caixa, const char *texto, int tamanho, float rolagem,
+                              int centralizar, float px) {
+    float inicio = inicio_do_texto(caixa, largura_prefixo(texto, tamanho), rolagem, centralizar);
+    int melhor = 0;
+    float menor = 1e9f;
+    for (int i = 0; i <= tamanho; i++) {
+        float d = fabsf(inicio + largura_prefixo(texto, i) - px);
+        if (d < menor) { menor = d; melhor = i; }
+    }
+    return melhor;
+}
+
 static int letra_na_posicao(float px) {
     float inicio = inicio_do_texto(CAIXA_SENHA, largura_prefixo(jogo->senha, jogo->tamanho_senha), rolagem_senha, 1);
     float vis_esq = CAIXA_SENHA.x + MARGEM_CAIXA - 4;
@@ -449,6 +462,8 @@ static void passo_do_foguete(Monstrinho *m, int *ja_bateu, int *ant_x, int *ant_
             if (atingido >= 0) {
                 criar_explosao(pos, jogo->senha[atingido]);
                 destruir_caractere_senha(jogo, atingido);
+                // o cursor vai para o buraco: é só digitar de novo a letra que sumiu
+                if (!jogo->fase_confirmacao) jogo->posicao_cursor = atingido;
                 *ja_bateu = 1;
             }
         }
@@ -558,6 +573,26 @@ static void tela_jogo(Vector2 mouse, float dt) {
         return;
     }
     float largura_visivel = CAIXA_SENHA.width - 2 * MARGEM_CAIXA;
+
+    // no celular/iPad: setas na tela para andar pela senha (o dedo é grosso para acertar entre letras)
+    Rectangle base_setas = confirmando ? CAIXA_CONFIRMACAO : CAIXA_SENHA;
+    float y_setas = confirmando ? base_setas.y + 16 : base_setas.y + base_setas.height - 66;   // dentro da caixa, no canto
+    Rectangle seta_esq = { base_setas.x + base_setas.width - 156, y_setas, 66, 54 };
+    Rectangle seta_dir = { base_setas.x + base_setas.width - 80,  y_setas, 66, 54 };
+    int nas_setas = tela_de_toque && (CheckCollisionPointRec(mouse, seta_esq) || CheckCollisionPointRec(mouse, seta_dir));
+
+    // tocar/clicar na senha coloca o cursor ali (para consertar o que o foguete destruiu)
+    if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && !nas_setas) {
+        if (!confirmando && CheckCollisionPointRec(mouse, CAIXA_SENHA)) {
+            jogo->posicao_cursor = posicao_pelo_toque(CAIXA_SENHA, jogo->senha, jogo->tamanho_senha,
+                                                      rolagem_senha, 1, mouse.x);
+            ultima_digitacao = GetTime();
+        } else if (confirmando && CheckCollisionPointRec(mouse, CAIXA_CONFIRMACAO)) {
+            jogo->posicao_cursor_confirmacao = posicao_pelo_toque(CAIXA_CONFIRMACAO, jogo->senha_confirmacao,
+                                                                  jogo->tamanho_confirmacao, rolagem_confirmacao, 0, mouse.x);
+            ultima_digitacao = GetTime();
+        }
+    }
     if (!confirmando) {
         float cursor_px = largura_prefixo(jogo->senha, jogo->posicao_cursor);
         float total = largura_prefixo(jogo->senha, jogo->tamanho_senha);
@@ -639,8 +674,15 @@ static void tela_jogo(Vector2 mouse, float dt) {
     atualizar_e_desenhar_efeitos(dt);
 
     // ---- rodapé com os controles ----
-    const char *ajuda = "Setas movem o cursor  ·  Backspace apaga  ·  TAB volta ao início";
-    if (tela_de_toque) ajuda = "Toque na caixa da senha para abrir o teclado";
+    if (tela_de_toque) {
+        int *cur = confirmando ? &jogo->posicao_cursor_confirmacao : &jogo->posicao_cursor;
+        int tam  = confirmando ? jogo->tamanho_confirmacao : jogo->tamanho_senha;
+        if (botao(seta_esq, "<", 1, mouse) && *cur > 0)   { (*cur)--; ultima_digitacao = GetTime(); }
+        if (botao(seta_dir, ">", 1, mouse) && *cur < tam) { (*cur)++; ultima_digitacao = GetTime(); }
+    }
+
+    const char *ajuda = "Clique ou use as setas para andar pela senha  ·  Backspace apaga  ·  TAB volta ao início";
+    if (tela_de_toque) ajuda = "Toque na senha para abrir o teclado e escolher onde digitar  ·  < > andam pela senha";
     float w = largura_texto(FONTE_MEDIA, ajuda, 16);
     desenhar_texto(FONTE_MEDIA, ajuda, 800 - w / 2, ALTURA_VIRTUAL - 36, 16, COR_PLACEHOLDER);
 }
