@@ -17,6 +17,17 @@
     <div id="carregando">Carregando o ContraSenha...</div>
     <canvas id="canvas" oncontextmenu="event.preventDefault()" tabindex="-1"></canvas>
     <script>
+        // A área do jogo precisa ser OPACA (sem transparência). Senão, tudo que a
+        // Raylib desenha meio transparente (texto, sombras) se mistura com a página
+        // e as cores ficam desbotadas, principalmente no iPad/iPhone.
+        var getContextOriginal = HTMLCanvasElement.prototype.getContext;
+        HTMLCanvasElement.prototype.getContext = function (tipo, opcoes) {
+            if (tipo === 'webgl' || tipo === 'webgl2' || tipo === 'experimental-webgl') {
+                opcoes = Object.assign({}, opcoes, { alpha: false });
+            }
+            return getContextOriginal.call(this, tipo, opcoes);
+        };
+
         var Module = {
             canvas: document.getElementById('canvas'),
             onRuntimeInitialized: function () {
