@@ -211,6 +211,54 @@ static int letra_na_posicao(float px) {
     return -1;
 }
 
+// ------------------------------------------------------------
+//  Teclado da TELA (iPad / celular)
+//  No navegador, a página manda para cá o que for digitado no
+//  teclado virtual. Fica numa fila até o jogo ler.
+// ------------------------------------------------------------
+#ifdef __EMSCRIPTEN__
+#define EXPORTAR EMSCRIPTEN_KEEPALIVE
+#else
+#define EXPORTAR
+#endif
+
+#define TAM_FILA 64
+static int fila_texto[TAM_FILA];
+static int inicio_fila = 0, fim_fila = 0;
+static int apagar_pendentes = 0;
+
+// chamada pela página: chegou uma letra do teclado da tela
+EXPORTAR void receber_caractere(int c) {
+    int proximo = (fim_fila + 1) % TAM_FILA;
+    if (proximo == inicio_fila) return;   // fila cheia: ignora
+    fila_texto[fim_fila] = c;
+    fim_fila = proximo;
+}
+
+// chamada pela página: apertaram o "apagar" do teclado da tela
+EXPORTAR void receber_apagar(void) {
+    apagar_pendentes++;
+}
+
+// Próxima letra digitada: primeiro a do teclado da tela, depois a do teclado normal
+static int proximo_caractere(void) {
+    if (inicio_fila != fim_fila) {
+        int c = fila_texto[inicio_fila];
+        inicio_fila = (inicio_fila + 1) % TAM_FILA;
+        return c;
+    }
+    return GetCharPressed();
+}
+
+// Apertaram Backspace? (teclado normal ou da tela)
+static int apertou_apagar(void) {
+    if (apagar_pendentes > 0) {
+        apagar_pendentes--;
+        return 1;
+    }
+    return tecla_com_repeticao(KEY_BACKSPACE);
+}
+
 static void voltar_para_inicio(void) {
     tela = TELA_INICIO;
     tempo_inicio_tela = 0;
@@ -348,14 +396,14 @@ static float ms_por_passo(void) {
 static void ler_teclado_jogo(void) {
     int confirmando = jogo->fase_confirmacao;
     int c;
-    while ((c = GetCharPressed()) > 0) {
+    while ((c = proximo_caractere()) > 0) {
         if (c >= 32 && c <= 126) {   // mesmos caracteres aceitos no terminal
             if (confirmando) inserir_caractere_confirmacao(jogo, (char)c);
             else inserir_caractere_na_posicao(jogo, (char)c);
             ultima_digitacao = GetTime();
         }
     }
-    if (tecla_com_repeticao(KEY_BACKSPACE)) {
+    if (apertou_apagar()) {
         if (confirmando) apagar_caractere_confirmacao(jogo);
         else apagar_caractere_na_posicao(jogo);
         ultima_digitacao = GetTime();
@@ -614,7 +662,7 @@ static void tela_vitoria(Vector2 mouse, float dt) {
 
     // digitação do nome (aceita acentos)
     int c;
-    while ((c = GetCharPressed()) > 0) {
+    while ((c = proximo_caractere()) > 0) {
         if (c >= 32 && c != ';') {
             int bytes;
             const char *utf8 = CodepointToUTF8(c, &bytes);
@@ -626,7 +674,7 @@ static void tela_vitoria(Vector2 mouse, float dt) {
             }
         }
     }
-    if (tecla_com_repeticao(KEY_BACKSPACE)) {
+    if (apertou_apagar()) {
         int len = strlen(nome_jogador);
         while (len > 0 && ((unsigned char)nome_jogador[len - 1] & 0xC0) == 0x80) len--;   // apaga a letra inteira
         if (len > 0) len--;
@@ -735,7 +783,24 @@ static void tela_ranking(Vector2 mouse, float dt) {
 // ============================================================
 static int quer_sair = 0;
 
+#ifdef __EMSCRIPTEN__
+// No navegador, desenha na resolução REAL da tela. Celular, iPad e Mac têm
+// 2 ou 3 pixels por ponto (Retina); sem isso a imagem fica borrada.
+static void ajustar_tamanho_navegador(void) {
+    double densidade = emscripten_get_device_pixel_ratio();
+    if (densidade > 2) densidade = 2;   // acima de 2 não melhora e pesa mais
+    int largura = (int)(EM_ASM_INT({ return window.innerWidth; }) * densidade);
+    int altura  = (int)(EM_ASM_INT({ return window.innerHeight; }) * densidade);
+    if (largura != GetScreenWidth() || altura != GetScreenHeight()) {
+        SetWindowSize(largura, altura);
+    }
+}
+#endif
+
 static void desenhar_quadro(void) {
+#ifdef __EMSCRIPTEN__
+    ajustar_tamanho_navegador();
+#endif
     float dt = GetFrameTime();
     if (dt > 0.1f) dt = 0.1f;
 
@@ -790,13 +855,18 @@ static void desenhar_quadro(void) {
 //  MAIN
 // ============================================================
 int main(void) {
-    unsigned int flags = FLAG_WINDOW_RESIZABLE | FLAG_MSAA_4X_HINT | FLAG_VSYNC_HINT;
+    unsigned int flags = FLAG_MSAA_4X_HINT | FLAG_VSYNC_HINT;
+#ifndef __EMSCRIPTEN__
+    flags |= FLAG_WINDOW_RESIZABLE;   // no navegador quem ajusta o tamanho é ajustar_tamanho_navegador()
+#endif
 #ifdef __APPLE__
     flags |= FLAG_WINDOW_HIGHDPI;   // tela Retina do Mac fica nítida
 #endif
     SetConfigFlags(flags);
     InitWindow(1280, 720, "ContraSenha");
-    SetWindowMinSize(800, 450);
+#ifndef __EMSCRIPTEN__
+    SetWindowMinSize(800, 450);   // no navegador não: no celular a tela é menor que isso
+#endif
     SetExitKey(KEY_NULL);   // ESC não fecha o jogo (bom para a Mostra!)
     SetTargetFPS(60);
 
