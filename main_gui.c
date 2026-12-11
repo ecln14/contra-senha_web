@@ -260,6 +260,21 @@ EXPORTAR void receber_apagar(void) {
     apagar_pendentes++;
 }
 
+// chamada pela página: apertaram o Enter do teclado da tela
+// (no celular ele aperta e solta tão rápido que o IsKeyPressed não vê)
+static int enter_pendente = 0;
+EXPORTAR void receber_enter(void) {
+    enter_pendente = 1;
+}
+
+static int apertou_enter(void) {
+    if (enter_pendente) {
+        enter_pendente = 0;
+        return 1;
+    }
+    return IsKeyPressed(KEY_ENTER);
+}
+
 // Próxima letra digitada: primeiro a do teclado da tela, depois a do teclado normal
 static int proximo_caractere(void) {
     if (inicio_fila != fim_fila) {
@@ -439,7 +454,7 @@ static void ler_teclado_jogo(void) {
     if (IsKeyPressed(KEY_END)) *cursor = tamanho;
 
     // na confirmação: "ver" + Enter mostra a senha por 3 segundos (igual ao terminal)
-    if (confirmando && IsKeyPressed(KEY_ENTER)) {
+    if (apertou_enter() && confirmando) {
         if (strcmp(jogo->senha_confirmacao, "ver") == 0) {
             revelar_ate = GetTime() + 3.0;
             jogo->tamanho_confirmacao = 0;
@@ -658,6 +673,8 @@ static void tela_jogo(Vector2 mouse, float dt) {
 
         const char *aviso = "Todas as regras foram cumpridas! Digite a mesma senha para confirmar. "
                             "Esqueceu? Digite **ver** e aperte Enter.";
+        if (tela_de_toque) aviso = "Todas as regras foram cumpridas! Digite a mesma senha para confirmar. "
+                                   "Esqueceu? Toque em **Ver senha**.";
         desenhar_texto_rico(aviso, CAIXA_CONFIRMACAO.x, CAIXA_CONFIRMACAO.y + CAIXA_CONFIRMACAO.height + 26,
                             CAIXA_CONFIRMACAO.width, 20, ALINHAR_CENTRO, Fade(COR_TEXTO, a), -1, NULL, FONTE_REGULAR);
     }
@@ -674,6 +691,12 @@ static void tela_jogo(Vector2 mouse, float dt) {
     atualizar_e_desenhar_efeitos(dt);
 
     // ---- rodapé com os controles ----
+    // no celular/iPad: botão para ver a senha (o mesmo que digitar "ver" + Enter)
+    if (tela_de_toque && confirmando) {
+        Rectangle ver = { CAIXA_SENHA.x + CAIXA_SENHA.width - 236, CAIXA_SENHA.y + CAIXA_SENHA.height - 66, 222, 54 };
+        if (botao(ver, "Ver senha", 1, mouse)) revelar_ate = GetTime() + 3.0;
+    }
+
     if (tela_de_toque) {
         int *cur = confirmando ? &jogo->posicao_cursor_confirmacao : &jogo->posicao_cursor;
         int tam  = confirmando ? jogo->tamanho_confirmacao : jogo->tamanho_senha;
