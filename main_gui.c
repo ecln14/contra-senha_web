@@ -679,7 +679,7 @@ static void tela_jogo(Vector2 mouse, float dt) {
                              "Digite a mesma senha...", 0);
 
         const char *aviso = "Todas as regras foram cumpridas! Digite a mesma senha para confirmar. "
-                            "Esqueceu? Digite **ver** e aperte Enter.";
+                            "Esqueceu? Clique em **Ver senha**.";
         if (tela_de_toque) aviso = "Todas as regras foram cumpridas! Digite a mesma senha para confirmar. "
                                    "Esqueceu? Toque em **Ver senha**.";
         desenhar_texto_rico(aviso, CAIXA_CONFIRMACAO.x, CAIXA_CONFIRMACAO.y + CAIXA_CONFIRMACAO.height + 26,
@@ -698,8 +698,8 @@ static void tela_jogo(Vector2 mouse, float dt) {
     atualizar_e_desenhar_efeitos(dt);
 
     // ---- rodapé com os controles ----
-    // no celular/iPad: botão para ver a senha (o mesmo que digitar "ver" + Enter)
-    if (tela_de_toque && confirmando) {
+    // botão para ver a senha por 3 segundos (computador, celular e iPad)
+    if (confirmando) {
         Rectangle ver = { CAIXA_SENHA.x + CAIXA_SENHA.width - 236, CAIXA_SENHA.y + CAIXA_SENHA.height - 66, 222, 54 };
         if (botao(ver, "Ver senha", 1, mouse)) revelar_ate = GetTime() + 3.0;
     }
