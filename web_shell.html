@@ -7,15 +7,21 @@
     <style>
         html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #ffffff; }
         /* o desenho tem mais pixels que a tela (Retina); aqui ele é encaixado no tamanho da janela */
-        canvas { display: block; outline: none; width: 100vw !important; height: 100vh !important; }
+        /* o tamanho vem de encaixarCanvas() (parte visível da tela); o !important
+           impede a Raylib de mudar o tamanho na tela quando troca a resolução */
+        canvas {
+            display: block; outline: none; position: fixed; touch-action: none;
+            left: var(--x, 0px) !important; top: var(--y, 0px) !important;
+            width: var(--largura, 100vw) !important; height: var(--altura, 100vh) !important;
+        }
         #dica {
             position: fixed; left: 50%; top: 12px; transform: translateX(-50%); display: none;
             padding: 10px 18px; border-radius: 12px; background: #94c3b1; color: #fff;
             font-family: sans-serif; font-size: 15px; font-weight: bold; text-align: center;
             pointer-events: none; transition: opacity .6s;
         }
-        /* celular em pé: sugere deitar a tela */
-        @media (orientation: portrait) and (pointer: coarse) { #dica { display: block; } }
+        /* celular deitado: o teclado da tela cobriria quase tudo, então sugere ficar em pé */
+        @media (orientation: landscape) and (pointer: coarse) and (max-height: 500px) { #dica { display: block; } }
         #carregando {
             position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
             font-family: sans-serif; font-size: 22px; color: #2f5a4e; background: #ffffff;
@@ -24,12 +30,12 @@
 </head>
 <body>
     <div id="carregando">Carregando o ContraSenha...</div>
-    <div id="dica">Deite o celular para jogar melhor 📱↔️</div>
+    <div id="dica">Use o celular em pé para jogar melhor 📱</div>
     <canvas id="canvas" oncontextmenu="event.preventDefault()" tabindex="-1"></canvas>
     <!-- Campo invisível: no iPad/celular, tocar no jogo foca nele e o teclado da tela abre -->
     <input id="teclado" type="text" value="_" autocomplete="off" autocorrect="off" autocapitalize="off"
            spellcheck="false" aria-hidden="true"
-           style="position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:0;font-size:16px;border:0;padding:0">
+           style="position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;font-size:16px;border:0;padding:0">
     <script>
         // ---------- teclado da tela (iPad / celular) ----------
         var campo = document.getElementById('teclado');
@@ -40,12 +46,33 @@
             campo.setSelectionRange(1, 1);
         }
 
-        // tocar no jogo abre o teclado da tela
+        // tocar no jogo abre o teclado da tela, mas só nas telas onde tem o que digitar
+        // (no início, no nível e no ranking o teclado só atrapalharia os botões)
         document.getElementById('canvas').addEventListener('touchend', function () {
             ultimoToque = Date.now();
-            campo.focus();
-            limparCampo();
+            if (Module._precisa_teclado && Module._precisa_teclado()) {
+                campo.focus();
+                limparCampo();
+            } else {
+                campo.blur();
+            }
         });
+
+        // a área do jogo acompanha a parte visível da tela (acima do teclado da tela)
+        function encaixarCanvas() {
+            var v = window.visualViewport;
+            var s = document.documentElement.style;
+            s.setProperty('--largura', (v ? v.width  : window.innerWidth)  + 'px');
+            s.setProperty('--altura',  (v ? v.height : window.innerHeight) + 'px');
+            s.setProperty('--y', (v ? v.offsetTop  : 0) + 'px');
+            s.setProperty('--x', (v ? v.offsetLeft : 0) + 'px');
+        }
+        encaixarCanvas();
+        window.addEventListener('resize', encaixarCanvas);
+        if (window.visualViewport) {
+            window.visualViewport.addEventListener('resize', encaixarCanvas);
+            window.visualViewport.addEventListener('scroll', encaixarCanvas);
+        }
 
         // o que for digitado no campo vai para o jogo (funções receber_* do main_gui.c)
         campo.addEventListener('input', function (e) {

@@ -72,6 +72,8 @@ static EstadoJogo *jogo = NULL;
 static Texture2D logo;
 static Camera2D camera;
 static float borda_esq, borda_dir;   // bordas reais da janela, em coordenadas virtuais
+static int    estreito = 0;          // 1 = tela estreita (celular em pé, iPad em pé): mostra só a coluna do meio
+static int    tela_de_toque = 0;     // 1 = iPad/celular (sem mouse)
 
 // tela de início
 static float tempo_inicio_tela = 0;
@@ -235,6 +237,11 @@ EXPORTAR void receber_caractere(int c) {
     fim_fila = proximo;
 }
 
+// chamada pela página: só abre o teclado da tela onde tem o que digitar
+EXPORTAR int precisa_teclado(void) {
+    return tela == TELA_JOGO || tela == TELA_VITORIA;
+}
+
 // chamada pela página: apertaram o "apagar" do teclado da tela
 EXPORTAR void receber_apagar(void) {
     apagar_pendentes++;
@@ -362,11 +369,14 @@ static void tela_nivel(Vector2 mouse, float dt) {
     float w = largura_texto(FONTE_NEGRITO, titulo, 40);
     desenhar_texto(FONTE_NEGRITO, titulo, 800 - w / 2, 230, 40, COR_TEXTO);
 
-    // quatro botões lado a lado
+    // quatro botões lado a lado (na tela estreita, em 2 linhas de 2)
     const char *nomes[4] = { "Fácil", "Normal", "Difícil", "Extremo" };
     int escolheu = 0;
     for (int i = 0; i < 4; i++) {
         Rectangle b = { 235 + i * 290, 380, 260, 84 };
+        if (estreito) {
+            b = (Rectangle){ 420 + (i % 2) * 400, 330 + (i / 2) * 110, 360, 84 };
+        }
         if (botao(b, nomes[i], 1, mouse)) escolheu = i + 1;
     }
 
@@ -381,7 +391,7 @@ static void tela_nivel(Vector2 mouse, float dt) {
         iniciar_partida();
         return;
     }
-    if (link_texto("Voltar ao início", 800, 540, 19, mouse)) voltar_para_inicio();
+    if (link_texto("Voltar ao início", 800, estreito ? 580 : 540, 19, mouse)) voltar_para_inicio();
 }
 
 // Quanto tempo o foguete leva para andar uma casa, de acordo com o nível
@@ -542,12 +552,18 @@ static void tela_jogo(Vector2 mouse, float dt) {
 
     // ---- caixa da senha ----
     desenhar_texto(FONTE_NEGRITO, "Digite sua senha:", CAIXA_SENHA.x, 146, 22, COR_TEXTO);
+    // botão de voltar (no celular não tem a tecla TAB)
+    if (link_texto("Voltar ao início", CAIXA_SENHA.x + CAIXA_SENHA.width - 80, 146, 18, mouse)) {
+        voltar_para_inicio();
+        return;
+    }
     float largura_visivel = CAIXA_SENHA.width - 2 * MARGEM_CAIXA;
     if (!confirmando) {
         float cursor_px = largura_prefixo(jogo->senha, jogo->posicao_cursor);
         float total = largura_prefixo(jogo->senha, jogo->tamanho_senha);
         rolagem_senha = ajustar_rolagem(rolagem_senha, cursor_px, total, largura_visivel);
-        desenhar_caixa_texto(CAIXA_SENHA, jogo->senha, 1, cursor_px, rolagem_senha, "Comece a digitar...", 1);
+        desenhar_caixa_texto(CAIXA_SENHA, jogo->senha, 1, cursor_px, rolagem_senha,
+                             tela_de_toque ? "Toque aqui para digitar..." : "Comece a digitar...", 1);
     } else {
         // senha escondida com bolinhas (ou revelada por 3 s com "ver")
         char mostrar[800];
@@ -624,6 +640,7 @@ static void tela_jogo(Vector2 mouse, float dt) {
 
     // ---- rodapé com os controles ----
     const char *ajuda = "Setas movem o cursor  ·  Backspace apaga  ·  TAB volta ao início";
+    if (tela_de_toque) ajuda = "Toque na caixa da senha para abrir o teclado";
     float w = largura_texto(FONTE_MEDIA, ajuda, 16);
     desenhar_texto(FONTE_MEDIA, ajuda, 800 - w / 2, ALTURA_VIRTUAL - 36, 16, COR_PLACEHOLDER);
 }
@@ -789,8 +806,9 @@ static int quer_sair = 0;
 static void ajustar_tamanho_navegador(void) {
     double densidade = emscripten_get_device_pixel_ratio();
     if (densidade > 2) densidade = 2;   // acima de 2 não melhora e pesa mais
-    int largura = (int)(EM_ASM_INT({ return window.innerWidth; }) * densidade);
-    int altura  = (int)(EM_ASM_INT({ return window.innerHeight; }) * densidade);
+    // visualViewport = a parte da tela que aparece (sem o teclado da tela por cima)
+    int largura = (int)(EM_ASM_INT({ var v = window.visualViewport; return Math.round(v ? v.width : window.innerWidth); }) * densidade);
+    int altura  = (int)(EM_ASM_INT({ var v = window.visualViewport; return Math.round(v ? v.height : window.innerHeight); }) * densidade);
     if (largura != GetScreenWidth() || altura != GetScreenHeight()) {
         SetWindowSize(largura, altura);
     }
@@ -800,6 +818,13 @@ static void ajustar_tamanho_navegador(void) {
 static void desenhar_quadro(void) {
 #ifdef __EMSCRIPTEN__
     ajustar_tamanho_navegador();
+
+    // saiu das telas de digitar? fecha o teclado da tela
+    static Tela tela_antes = TELA_INICIO;
+    if (tela != tela_antes) {
+        if (!precisa_teclado()) EM_ASM({ document.getElementById('teclado').blur(); });
+        tela_antes = tela;
+    }
 #endif
     float dt = GetFrameTime();
     if (dt > 0.1f) dt = 0.1f;
@@ -823,13 +848,19 @@ static void desenhar_quadro(void) {
     }
 #endif
 
-    // escala a tela virtual 1600x900 para o tamanho real da janela
+    // escala a tela virtual 1600x900 para o tamanho real da janela.
+    // Tela estreita (celular/iPad em pé): mostra só a coluna do meio (900 de largura),
+    // onde ficam a caixa da senha, as regras e os botões, para tudo ficar maior.
     float sw = GetScreenWidth(), sh = GetScreenHeight();
-    float escala = fminf(sw / LARGURA_VIRTUAL, sh / ALTURA_VIRTUAL);
+    estreito = (sw / sh) < 1.3f;
+    float largura_mostrada = estreito ? 900 : LARGURA_VIRTUAL;
+    float escala = fminf(sw / largura_mostrada, sh / ALTURA_VIRTUAL);
     camera.zoom = escala;
     camera.target = (Vector2){ 0, 0 };
     camera.rotation = 0;
-    camera.offset = (Vector2){ (sw - LARGURA_VIRTUAL * escala) / 2, (sh - ALTURA_VIRTUAL * escala) / 2 };
+    float topo = (sh - ALTURA_VIRTUAL * escala) / 2;   // centraliza na vertical...
+    if (estreito) topo = 0;                            // ...menos em pé: fica no alto (o teclado abre embaixo)
+    camera.offset = (Vector2){ sw / 2 - (LARGURA_VIRTUAL / 2) * escala, topo };
     borda_esq = -camera.offset.x / escala;
     borda_dir = (sw - camera.offset.x) / escala;
     Vector2 mouse = GetScreenToWorld2D(GetMousePosition(), camera);
@@ -869,6 +900,10 @@ int main(void) {
 #endif
     SetExitKey(KEY_NULL);   // ESC não fecha o jogo (bom para a Mostra!)
     SetTargetFPS(60);
+
+#ifdef __EMSCRIPTEN__
+    tela_de_toque = EM_ASM_INT({ return ('ontouchstart' in window) ? 1 : 0; });
+#endif
 
 #ifndef __EMSCRIPTEN__
     // garante que os arquivos (assets/, ranking.txt) sejam achados
