@@ -655,6 +655,10 @@ static void salvar_e_ir_para_ranking(void) {
 #ifdef __EMSCRIPTEN__
     // no navegador, grava a pasta /salvos de verdade (senão some ao fechar a aba)
     EM_ASM( FS.syncfs(false, function (erro) {}); );
+    // e manda para o ranking online (todo mundo vê, inclusive o placar da mesa)
+    EM_ASM({
+        if (window.salvarNoRankingOnline) salvarNoRankingOnline(UTF8ToString($0), $1, $2);
+    }, nome_jogador, tempo_total, jogo->nivel);
 #endif
     snprintf(ultimo_nome, sizeof(ultimo_nome), "%s", nome_jogador);
     ultimo_tempo = tempo_total;

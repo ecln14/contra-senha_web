@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Placar ContraSenha</title>
+    <link rel="icon" href="../assets/logo.png">
+    <style>
+        @font-face { font-family: Poppins; src: url(../assets/fontes/Poppins-Regular.ttf); font-weight: 400; }
+        @font-face { font-family: Poppins; src: url(../assets/fontes/Poppins-SemiBold.ttf); font-weight: 600; }
+        @font-face { font-family: Poppins; src: url(../assets/fontes/Poppins-Bold.ttf); font-weight: 700; }
+        :root {
+            --texto: #2f5a4e; --verde-claro: #c9e9dc; --verde-medio: #94c3b1;
+            --fundo: #ffffff; --fundo-alt: #f3faf7; --novo: #fff3c4;
+        }
+        * { box-sizing: border-box; }
+        html, body { margin: 0; height: 100%; }
+        body {
+            font-family: Poppins, system-ui, sans-serif; color: var(--texto); background: var(--fundo-alt);
+            display: flex; flex-direction: column; overflow: hidden;
+        }
+
+        /* topo: logo, título e QR code para jogar */
+        header {
+            background: var(--verde-claro); display: flex; align-items: center; gap: 2.5vw;
+            padding: 1.6vh 2.5vw;
+        }
+        header img.logo { height: 9vh; }
+        header .titulo { flex: 1; }
+        header h1 { margin: 0; font-size: 4.2vh; line-height: 1.1; }
+        header .status { font-size: 1.9vh; opacity: .75; }
+        .jogue { display: flex; align-items: center; gap: 1.2vw; background: #fff; border-radius: 1.6vh; padding: 1vh 1.4vw; }
+        .jogue img { height: 11vh; display: block; }
+        .jogue b { font-size: 2.6vh; display: block; }
+        .jogue span { font-size: 1.7vh; }
+
+        /* os 4 rankings lado a lado */
+        main { flex: 1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.6vw; padding: 2.4vh 2.5vw; min-height: 0; }
+        .nivel { background: #fff; border-radius: 1.6vh; overflow: hidden; display: flex; flex-direction: column;
+                 box-shadow: 0 .8vh 2.4vh rgba(0,0,0,.06); min-height: 0; }
+        .nivel h2 { margin: 0; background: var(--verde-medio); color: #fff; text-align: center; font-size: 3.2vh; padding: 1.2vh; }
+        ol { list-style: none; margin: 0; padding: .8vh 1vw; flex: 1; display: flex; flex-direction: column; }
+        li {
+            flex: 1; display: grid; grid-template-columns: 4.2vh 1fr auto; align-items: center; gap: .8vw;
+            font-size: 2.5vh; border-bottom: 1px solid var(--verde-claro); padding: 0 .4vw; max-height: 7.4vh;
+            transition: background .6s;
+        }
+        li:last-child { border-bottom: 0; }
+        li .pos { font-weight: 700; text-align: center; }
+        li .nome { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        li .tempo { font-weight: 600; }
+        li.ouro .pos, li.prata .pos, li.bronze .pos { font-size: 3vh; }
+        li.novo { background: var(--novo); border-radius: 1vh; animation: pisca 1.2s ease-in-out 3; }
+        li.vazio { color: #9bb5ac; font-size: 2.1vh; justify-content: center; display: flex; }
+        @keyframes pisca { 50% { background: #ffe58a; } }
+
+        @media (max-width: 900px) {
+            body { overflow: auto; }
+            main { grid-template-columns: repeat(2, 1fr); flex: none; }
+            li { flex: none; height: 5.5vh; }
+            .jogue { display: none; }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <img class="logo" src="../assets/logo.png" alt="ContraSenha">
+        <div class="titulo">
+            <h1>Placar ao vivo</h1>
+            <div class="status" id="status">Carregando...</div>
+        </div>
+        <div class="jogue">
+            <img src="qrcode.svg" alt="QR code para jogar">
+            <div><b>Jogue agora!</b><span>Aponte a câmera do celular</span></div>
+        </div>
+    </header>
+
+    <main id="placar"></main>
+
+    <script src="../supabase.js"></script>
+    <script>
+        var MEDALHAS = ['🥇', '🥈', '🥉'];
+        var CLASSES = ['ouro', 'prata', 'bronze'];
+        var ultimaAtualizacao = null;
+        var conhecidos = null;   // tempos já mostrados (para destacar quem acabou de entrar)
+
+        // monta as 4 colunas uma vez
+        var placar = document.getElementById('placar');
+        for (var n = 1; n <= 4; n++) {
+            var col = document.createElement('section');
+            col.className = 'nivel';
+            col.innerHTML = '<h2>' + NOMES_NIVEIS[n] + '</h2><ol id="nivel-' + n + '"></ol>';
+            placar.appendChild(col);
+        }
+
+        function chave(nivel, j) { return nivel + '|' + j.nome + '|' + j.tempo + '|' + j.criado_em; }
+
+        function desenhar(nivel, top, novos) {
+            var ol = document.getElementById('nivel-' + nivel);
+            ol.innerHTML = '';
+            if (top.length === 0) {
+                var vazio = document.createElement('li');
+                vazio.className = 'vazio';
+                vazio.textContent = 'Ninguém ainda. Seja o primeiro!';
+                ol.appendChild(vazio);
+                return;
+            }
+            top.forEach(function (j, i) {
+                var li = document.createElement('li');
+                if (i < 3) li.classList.add(CLASSES[i]);
+                if (novos.has(chave(nivel, j))) li.classList.add('novo');
+                var pos = document.createElement('span'); pos.className = 'pos'; pos.textContent = i < 3 ? MEDALHAS[i] : (i + 1) + '.';
+                var nome = document.createElement('span'); nome.className = 'nome'; nome.textContent = j.nome;
+                var tempo = document.createElement('span'); tempo.className = 'tempo'; tempo.textContent = j.tempo + ' s';
+                li.append(pos, nome, tempo);
+                ol.appendChild(li);
+            });
+        }
+
+        async function atualizar() {
+            try {
+                var resultados = await Promise.all([1, 2, 3, 4].map(buscarTop));
+                var vistos = new Set();
+                var novos = new Set();
+                resultados.forEach(function (top, i) {
+                    top.forEach(function (j) {
+                        var k = chave(i + 1, j);
+                        vistos.add(k);
+                        if (conhecidos && !conhecidos.has(k)) novos.add(k);   // não destaca na 1ª carga
+                    });
+                });
+                resultados.forEach(function (top, i) { desenhar(i + 1, top, novos); });
+                conhecidos = vistos;
+                ultimaAtualizacao = new Date();
+            } catch (erro) {
+                document.getElementById('status').textContent = 'Sem conexão com o ranking. Tentando de novo...';
+                return;
+            }
+            mostrarStatus();
+        }
+
+        function mostrarStatus() {
+            if (!ultimaAtualizacao) return;
+            var s = Math.round((Date.now() - ultimaAtualizacao) / 1000);
+            document.getElementById('status').textContent =
+                'Os 10 mais rápidos de cada nível · atualizado ' + (s < 3 ? 'agora' : 'há ' + s + ' s');
+        }
+
+        atualizar();
+        setInterval(atualizar, 5000);
+        setInterval(mostrarStatus, 1000);
+    </script>
+</body>
+</html>

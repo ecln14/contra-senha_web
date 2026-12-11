@@ -62,11 +62,14 @@ raylib-web:
 #   docs/jogar/      -> o jogo rodando no navegador
 site:
 	mkdir -p docs/jogar
-	cp site/index.html docs/index.html
+	mkdir -p docs/placar
+	cp site/index.html site/supabase.js docs/
+	cp site/placar/* docs/placar/
 	cp -R assets docs/
 	emcc -Os -Wall -DPLATFORM_WEB -Iraylib/src $(ARQUIVOS_GUI) raylib/web/libraylib.a \
 	    -o docs/jogar/index.html --shell-file web_shell.html --preload-file assets \
-	    -s USE_GLFW=3 -s ALLOW_MEMORY_GROWTH=1 -s FORCE_FILESYSTEM=1 -lidbfs.js
+	    -s USE_GLFW=3 -s ALLOW_MEMORY_GROWTH=1 -s FORCE_FILESYSTEM=1 -lidbfs.js \
+	    -s EXPORTED_RUNTIME_METHODS=FS,UTF8ToString
 
 clean:
 	rm -f $(EXEC) $(EXEC_GUI)

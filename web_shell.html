@@ -36,7 +36,39 @@
     <input id="teclado" type="text" value="_" autocomplete="off" autocorrect="off" autocapitalize="off"
            spellcheck="false" aria-hidden="true"
            style="position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;font-size:16px;border:0;padding:0">
+    <script src="../supabase.js"></script>
     <script>
+        // ---------- ranking compartilhado (Supabase) ----------
+        // Baixa o top 10 de cada nível e grava nos arquivos que o jogo em C já lê
+        // (ranking.c), assim a tela de ranking mostra os tempos de todo mundo.
+        var ARQUIVOS_RANKING = { 1: '/salvos/ranking_facil.txt', 2: '/salvos/ranking.txt',
+                                 3: '/salvos/ranking_dificil.txt', 4: '/salvos/ranking_extremo.txt' };
+
+        async function baixarRankings() {
+            if (!window.Module || !Module.FS) return;
+            for (var nivel = 1; nivel <= 4; nivel++) {
+                try {
+                    var top = await buscarTop(nivel);
+                    var texto = top.map(function (j) {
+                        return j.nome.replace(/[;\n\r]/g, ' ') + ';' + j.tempo;
+                    }).join('\n') + '\n';
+                    Module.FS.writeFile(ARQUIVOS_RANKING[nivel], texto);
+                } catch (erro) {
+                    // sem internet: o jogo continua com o ranking salvo no aparelho
+                }
+            }
+        }
+
+        // chamada pelo jogo (main_gui.c) quando alguém salva o tempo
+        async function salvarNoRankingOnline(nome, tempo, nivel) {
+            try {
+                await enviarTempo(nome, tempo, nivel);
+            } catch (erro) {}
+            baixarRankings();
+        }
+
+        setInterval(baixarRankings, 15000);
+
         // ---------- teclado da tela (iPad / celular) ----------
         var campo = document.getElementById('teclado');
         var ultimoToque = 0;
@@ -110,6 +142,7 @@
             canvas: document.getElementById('canvas'),
             onRuntimeInitialized: function () {
                 document.getElementById('carregando').style.display = 'none';
+                setTimeout(baixarRankings, 1500);   // depois que a pasta /salvos foi montada
                 setTimeout(function () { document.getElementById('dica').style.opacity = 0; }, 6000);
                 document.getElementById('canvas').focus();
             }
