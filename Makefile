@@ -70,6 +70,10 @@ site:
 	    -o docs/jogar/index.html --shell-file web_shell.html --preload-file assets \
 	    -s USE_GLFW=3 -s ALLOW_MEMORY_GROWTH=1 -s FORCE_FILESYSTEM=1 -lidbfs.js \
 	    -s EXPORTED_RUNTIME_METHODS=FS,UTF8ToString
+	# cada build ganha uma versão nova, para o navegador não usar a cópia antiga
+	VERSAO=$$(date +%Y%m%d%H%M%S); \
+	sed -i '' -e "s/VERSAO_DO_JOGO/$$VERSAO/g" -e "s/src=index.js /src=index.js?v=$$VERSAO /" \
+	    -e "s|src=../supabase.js>|src=../supabase.js?v=$$VERSAO>|" docs/jogar/index.html
 
 clean:
 	rm -f $(EXEC) $(EXEC_GUI)

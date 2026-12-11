@@ -153,6 +153,9 @@
 
         var Module = {
             canvas: document.getElementById('canvas'),
+            // VERSAO_DO_JOGO é trocado pela data do build (Makefile). Assim o navegador
+            // (principalmente o Safari) baixa o jogo novo em vez de usar a cópia guardada.
+            locateFile: function (arquivo) { return arquivo + '?v=VERSAO_DO_JOGO'; },
             onRuntimeInitialized: function () {
                 document.getElementById('carregando').style.display = 'none';
                 setTimeout(baixarRankings, 1500);   // depois que a pasta /salvos foi montada
