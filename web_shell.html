@@ -122,6 +122,13 @@
         window.addEventListener('keypress', function (e) {
             if (e.target === campo) e.stopImmediatePropagation();
         }, true);
+        // Enter de qualquer teclado também vai pela fila (um toque rápido no Enter
+        // pode começar e terminar entre dois quadros e o jogo não ver)
+        window.addEventListener('keydown', function (e) {
+            if (e.target !== campo && (e.key === 'Enter' || e.keyCode === 13) && Module._receber_enter) {
+                Module._receber_enter();
+            }
+        }, true);
         window.addEventListener('keydown', function (e) {
             if (e.target !== campo) return;
             if (e.key === 'Backspace') e.stopImmediatePropagation();

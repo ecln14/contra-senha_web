@@ -13,6 +13,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <ctype.h>
 #include <time.h>
 #include <math.h>
 
@@ -454,12 +455,18 @@ static void ler_teclado_jogo(void) {
     if (IsKeyPressed(KEY_END)) *cursor = tamanho;
 
     // na confirmação: "ver" + Enter mostra a senha por 3 segundos (igual ao terminal)
+    // Aceita "ver", "Ver", "VER", "ver " e também "...ver" no fim do que já foi digitado.
     if (apertou_enter() && confirmando) {
-        if (strcmp(jogo->senha_confirmacao, "ver") == 0) {
+        int n = jogo->tamanho_confirmacao;
+        while (n > 0 && jogo->senha_confirmacao[n - 1] == ' ') n--;   // ignora espaços no fim
+        if (n >= 3 && tolower((unsigned char)jogo->senha_confirmacao[n - 3]) == 'v'
+                   && tolower((unsigned char)jogo->senha_confirmacao[n - 2]) == 'e'
+                   && tolower((unsigned char)jogo->senha_confirmacao[n - 1]) == 'r') {
             revelar_ate = GetTime() + 3.0;
-            jogo->tamanho_confirmacao = 0;
-            jogo->posicao_cursor_confirmacao = 0;
-            jogo->senha_confirmacao[0] = '\0';
+            // tira o "ver" da caixa e deixa o resto que já estava digitado
+            jogo->tamanho_confirmacao = n - 3;
+            jogo->senha_confirmacao[n - 3] = '\0';
+            jogo->posicao_cursor_confirmacao = n - 3;
         }
     }
 }
@@ -885,6 +892,7 @@ static void ajustar_tamanho_navegador(void) {
 #endif
 
 static void desenhar_quadro(void) {
+    if (tela != TELA_JOGO) enter_pendente = 0;   // Enter de outra tela não vale na confirmação
 #ifdef __EMSCRIPTEN__
     ajustar_tamanho_navegador();
 
