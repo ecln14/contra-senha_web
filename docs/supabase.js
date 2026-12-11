@@ -5,7 +5,7 @@
 //  site. Nunca coloque aqui a chave secreta (service_role / secret).
 // ============================================================
 var SUPABASE_URL = 'https://vslsdxxflzjipafqckze.supabase.co';
-var SUPABASE_CHAVE = 'COLE_A_CHAVE_PUBLICA_AQUI';
+var SUPABASE_CHAVE = 'sb_publishable_RQsVIsxKeh7nLMmtlumC_g_DlgPQNOY';
 
 var NOMES_NIVEIS = { 1: 'Fácil', 2: 'Normal', 3: 'Difícil', 4: 'Extremo' };
 
