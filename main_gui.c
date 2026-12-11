@@ -679,9 +679,9 @@ static void tela_jogo(Vector2 mouse, float dt) {
                              "Digite a mesma senha...", 0);
 
         const char *aviso = "Todas as regras foram cumpridas! Digite a mesma senha para confirmar. "
-                            "Esqueceu? Clique em **Ver senha**.";
+                            "Esqueceu? Clique em **Ver senha** (a confirmação recomeça do zero).";
         if (tela_de_toque) aviso = "Todas as regras foram cumpridas! Digite a mesma senha para confirmar. "
-                                   "Esqueceu? Toque em **Ver senha**.";
+                                   "Esqueceu? Toque em **Ver senha** (a confirmação recomeça do zero).";
         desenhar_texto_rico(aviso, CAIXA_CONFIRMACAO.x, CAIXA_CONFIRMACAO.y + CAIXA_CONFIRMACAO.height + 26,
                             CAIXA_CONFIRMACAO.width, 20, ALINHAR_CENTRO, Fade(COR_TEXTO, a), -1, NULL, FONTE_REGULAR);
     }
@@ -701,7 +701,14 @@ static void tela_jogo(Vector2 mouse, float dt) {
     // botão para ver a senha por 3 segundos (computador, celular e iPad)
     if (confirmando) {
         Rectangle ver = { CAIXA_SENHA.x + CAIXA_SENHA.width - 236, CAIXA_SENHA.y + CAIXA_SENHA.height - 66, 222, 54 };
-        if (botao(ver, "Ver senha", 1, mouse)) revelar_ate = GetTime() + 3.0;
+        if (botao(ver, "Ver senha", 1, mouse)) {
+            revelar_ate = GetTime() + 3.0;
+            // quem olhou a senha recomeça a confirmação do zero
+            jogo->tamanho_confirmacao = 0;
+            jogo->posicao_cursor_confirmacao = 0;
+            jogo->senha_confirmacao[0] = '\0';
+            rolagem_confirmacao = 0;
+        }
     }
 
     if (tela_de_toque) {
