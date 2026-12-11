@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>ContraSenha</title>
+    <meta name="description" content="ContraSenha: um jogo onde você precisa criar uma senha que obedeça a todas as regras, antes que o foguete destrua suas letras.">
+    <link rel="icon" href="assets/logo.png">
+    <style>
+        @font-face { font-family: Poppins; src: url(assets/fontes/Poppins-Regular.ttf); font-weight: 400; }
+        @font-face { font-family: Poppins; src: url(assets/fontes/Poppins-Medium.ttf); font-weight: 500; }
+        @font-face { font-family: Poppins; src: url(assets/fontes/Poppins-SemiBold.ttf); font-weight: 600; }
+        @font-face { font-family: Poppins; src: url(assets/fontes/Poppins-Bold.ttf); font-weight: 700; }
+
+        :root {
+            --texto: #2f5a4e;
+            --verde-claro: #c9e9dc;
+            --verde-medio: #94c3b1;
+            --verde-hover: #7eb29e;
+            --cinza: #d8d8d8;
+            --fundo: #ffffff;
+            --fundo-alt: #f3faf7;
+        }
+        * { box-sizing: border-box; }
+        html { scroll-behavior: smooth; }
+        body {
+            margin: 0; font-family: Poppins, system-ui, sans-serif; color: var(--texto);
+            background: var(--fundo); line-height: 1.6;
+        }
+        a { color: inherit; }
+        .largura { max-width: 1040px; margin: 0 auto; padding: 0 16px; }
+
+        /* cabeçalho */
+        header { background: var(--verde-claro); position: sticky; top: 0; z-index: 10; }
+        header .largura { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 72px; }
+        header img { height: 46px; display: block; }
+        nav { display: flex; gap: 24px; font-weight: 500; }
+        nav a { text-decoration: none; }
+        nav a:hover { text-decoration: underline; }
+
+        /* abertura */
+        .abertura { text-align: center; padding: 72px 0 64px; }
+        .abertura img { width: min(560px, 100%); }
+        .abertura p { max-width: 640px; margin: 20px auto 0; font-size: 18px; }
+        .botao {
+            display: inline-block; margin-top: 32px; padding: 18px 56px; border-radius: 12px;
+            background: var(--verde-medio); color: #fff; font-weight: 700; font-size: 22px;
+            text-decoration: none; transition: background .15s, transform .15s;
+        }
+        .botao:hover { background: var(--verde-hover); transform: translateY(-2px); }
+        .aviso { font-size: 14px; opacity: .75; margin-top: 14px; }
+
+        section { padding: 64px 0; }
+        section:nth-of-type(even) { background: var(--fundo-alt); }
+        h2 { font-size: 30px; margin: 0 0 28px; text-align: center; }
+
+        /* cartões (mesmo estilo das regras do jogo) */
+        .grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px; }
+        .cartao { background: var(--verde-claro); border-radius: 12px; overflow: hidden; box-shadow: 0 8px 20px rgba(0,0,0,.06); }
+        .cartao h3 { margin: 0; padding: 14px 20px; background: var(--verde-medio); font-size: 19px; }
+        .cartao p { margin: 0; padding: 16px 20px 20px; }
+
+        .passos { list-style: none; padding: 0; margin: 0 auto; max-width: 720px; display: grid; gap: 12px; }
+        .passos li { display: flex; gap: 16px; align-items: center; background: var(--verde-claro); border-radius: 12px; overflow: hidden; }
+        .passos b { background: var(--verde-medio); min-width: 130px; align-self: stretch; display: flex; align-items: center; justify-content: center; padding: 12px; text-align: center; }
+        .passos span { padding: 12px 16px 12px 0; }
+        kbd { font-family: inherit; font-weight: 600; background: #fff; border-radius: 6px; padding: 1px 8px; }
+
+        .criadores { text-align: center; font-size: 18px; }
+        .criadores ul { list-style: none; padding: 0; margin: 0 0 12px; font-weight: 600; }
+
+        footer { background: var(--verde-claro); padding: 28px 0; font-size: 14px; text-align: center; }
+        footer p { margin: 4px 0; }
+
+        @media (max-width: 640px) {
+            nav { display: none; }
+            .abertura { padding-top: 48px; }
+            .passos b { min-width: 96px; }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="largura">
+            <a href="#"><img src="assets/logo.png" alt="ContraSenha"></a>
+            <nav>
+                <a href="#como-jogar">Como jogar</a>
+                <a href="#niveis">Níveis</a>
+                <a href="#criadores">Criadores</a>
+            </nav>
+        </div>
+    </header>
+
+    <div class="abertura largura">
+        <img src="assets/logo.png" alt="ContraSenha">
+        <p>Hoje em dia, as senhas são utilizadas para tudo no nosso cotidiano. Quanto mais difíceis de serem adivinhadas, mais seguras estão nossas informações.</p>
+        <p><b>ContraSenha</b> é um jogo onde você tem que obedecer todas as nossas regras para criar sua senha segura e manter seus dados a salvo. Será que você consegue cumprir todos os requisitos?</p>
+        <a class="botao" href="jogar/">Jogar agora</a>
+        <p class="aviso">Grátis, direto no navegador. Precisa de teclado: jogue no computador.</p>
+    </div>
+
+    <section id="como-jogar">
+        <div class="largura">
+            <h2>Como jogar</h2>
+            <ul class="passos">
+                <li><b>Digite</b><span>Escreva sua senha. A cada regra cumprida, uma nova aparece.</span></li>
+                <li><b>Cuidado</b><span>O foguete voa pela caixa e destrói as letras em que bate.</span></li>
+                <li><b>12 regras</b><span>Cumpra todas e depois confirme a senha digitando igual.</span></li>
+                <li><b>Esqueceu?</b><span>Na confirmação, digite <kbd>ver</kbd> e aperte <kbd>Enter</kbd> para ver a senha por 3 segundos.</span></li>
+                <li><b>Teclas</b><span><kbd>←</kbd> <kbd>→</kbd> movem o cursor, <kbd>Backspace</kbd> apaga e <kbd>TAB</kbd> volta ao início.</span></li>
+            </ul>
+        </div>
+    </section>
+
+    <section id="niveis">
+        <div class="largura">
+            <h2>Níveis</h2>
+            <div class="grade">
+                <div class="cartao"><h3>Fácil</h3><p>Sem foguete. Só você e as regras.</p></div>
+                <div class="cartao"><h3>Normal</h3><p>Um foguete destruindo suas letras.</p></div>
+                <div class="cartao"><h3>Difícil</h3><p>O foguete fica bem mais rápido.</p></div>
+                <div class="cartao"><h3>Extremo</h3><p>Dois foguetes rápidos ao mesmo tempo.</p></div>
+            </div>
+            <p style="text-align:center;margin-top:24px">Cada nível tem o seu ranking com os 10 tempos mais rápidos.</p>
+        </div>
+    </section>
+
+    <section id="criadores">
+        <div class="largura criadores">
+            <h2>Criado por</h2>
+            <ul>
+                <li>Eraldo Carneiro Leão Neto</li>
+                <li>Gabriella de Lima Albuquerque</li>
+                <li>Laís Araújo Moura</li>
+            </ul>
+            <p>Projeto da disciplina de Programação Imperativa e Funcional (PIF), CESAR School.</p>
+        </div>
+    </section>
+
+    <footer>
+        <div class="largura">
+            <p>Feito em C com <a href="https://www.raylib.com">Raylib</a> (licença zlib) e a fonte <a href="https://fonts.google.com/specimen/Poppins">Poppins</a> (licença <a href="assets/fontes/OFL.txt">SIL OFL</a>).</p>
+            <p>Código do jogo sob licença MIT.</p>
+        </div>
+    </footer>
+</body>
+</html>
