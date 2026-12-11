@@ -3,13 +3,21 @@
 #include <string.h>
 #include "ranking.h"
 
+// No navegador os arquivos ficam numa pasta especial (/salvos) que é
+// guardada no próprio navegador; no computador ficam junto do jogo.
+#ifdef __EMSCRIPTEN__
+#define PASTA_SALVOS "/salvos/"
+#else
+#define PASTA_SALVOS ""
+#endif
+
 // Cada nível salva num arquivo diferente.
 // O normal continua no ranking.txt (onde já estão os tempos antigos).
 const char* arquivo_do_nivel(int nivel) {
-    if (nivel == 1) return "ranking_facil.txt";
-    if (nivel == 3) return "ranking_dificil.txt";
-    if (nivel == 4) return "ranking_extremo.txt";
-    return "ranking.txt";
+    if (nivel == 1) return PASTA_SALVOS "ranking_facil.txt";
+    if (nivel == 3) return PASTA_SALVOS "ranking_dificil.txt";
+    if (nivel == 4) return PASTA_SALVOS "ranking_extremo.txt";
+    return PASTA_SALVOS "ranking.txt";
 }
 
 const char* nome_do_nivel(int nivel) {

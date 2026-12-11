@@ -17,6 +17,9 @@
 #include <math.h>
 
 #include "raylib.h"
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>   // versão para navegador
+#endif
 #include "interface.h"
 #include "jogo.h"
 #include "regras.h"
@@ -584,6 +587,10 @@ static void salvar_e_ir_para_ranking(void) {
     for (int i = 0; nome_jogador[i]; i++)
         if (nome_jogador[i] == ';') nome_jogador[i] = ' ';   // ';' quebraria o arquivo
     registrar_no_ranking(jogo->nivel, nome_jogador, tempo_total);   // salva no ranking do nível jogado
+#ifdef __EMSCRIPTEN__
+    // no navegador, grava a pasta /salvos de verdade (senão some ao fechar a aba)
+    EM_ASM( FS.syncfs(false, function (erro) {}); );
+#endif
     snprintf(ultimo_nome, sizeof(ultimo_nome), "%s", nome_jogador);
     ultimo_tempo = tempo_total;
     nivel_ranking = jogo->nivel;
@@ -724,6 +731,62 @@ static void tela_ranking(Vector2 mouse, float dt) {
 }
 
 // ============================================================
+//  UM QUADRO DO JOGO (chamado ~60 vezes por segundo)
+// ============================================================
+static int quer_sair = 0;
+
+static void desenhar_quadro(void) {
+    float dt = GetFrameTime();
+    if (dt > 0.1f) dt = 0.1f;
+
+    // Ctrl+Q (ou Cmd+Q) fecha o jogo
+    int ctrl = IsKeyDown(KEY_LEFT_CONTROL) || IsKeyDown(KEY_RIGHT_CONTROL) ||
+               IsKeyDown(KEY_LEFT_SUPER) || IsKeyDown(KEY_RIGHT_SUPER);
+    if (ctrl && IsKeyPressed(KEY_Q)) quer_sair = 1;
+
+#ifndef __EMSCRIPTEN__
+    // F11 = tela cheia (no navegador o próprio site cuida disso)
+    if (IsKeyPressed(KEY_F11)) {
+        if (!IsWindowFullscreen()) {
+            int monitor = GetCurrentMonitor();
+            SetWindowSize(GetMonitorWidth(monitor), GetMonitorHeight(monitor));
+            ToggleFullscreen();
+        } else {
+            ToggleFullscreen();
+            SetWindowSize(1280, 720);
+        }
+    }
+#endif
+
+    // escala a tela virtual 1600x900 para o tamanho real da janela
+    float sw = GetScreenWidth(), sh = GetScreenHeight();
+    float escala = fminf(sw / LARGURA_VIRTUAL, sh / ALTURA_VIRTUAL);
+    camera.zoom = escala;
+    camera.target = (Vector2){ 0, 0 };
+    camera.rotation = 0;
+    camera.offset = (Vector2){ (sw - LARGURA_VIRTUAL * escala) / 2, (sh - ALTURA_VIRTUAL * escala) / 2 };
+    borda_esq = -camera.offset.x / escala;
+    borda_dir = (sw - camera.offset.x) / escala;
+    Vector2 mouse = GetScreenToWorld2D(GetMousePosition(), camera);
+
+    SetMouseCursor(MOUSE_CURSOR_DEFAULT);
+    BeginDrawing();
+    ClearBackground(COR_FUNDO);
+    BeginMode2D(camera);
+
+    switch (tela) {
+        case TELA_INICIO:  tela_inicio(mouse, dt);  break;
+        case TELA_NIVEL:   tela_nivel(mouse, dt);   break;
+        case TELA_JOGO:    tela_jogo(mouse, dt);    break;
+        case TELA_VITORIA: tela_vitoria(mouse, dt); break;
+        case TELA_RANKING: tela_ranking(mouse, dt); break;
+    }
+
+    EndMode2D();
+    EndDrawing();
+}
+
+// ============================================================
 //  MAIN
 // ============================================================
 int main(void) {
@@ -737,62 +800,30 @@ int main(void) {
     SetExitKey(KEY_NULL);   // ESC não fecha o jogo (bom para a Mostra!)
     SetTargetFPS(60);
 
+#ifndef __EMSCRIPTEN__
     // garante que os arquivos (assets/, ranking.txt) sejam achados
     ChangeDirectory(GetApplicationDirectory());
+#endif
 
     carregar_fontes();
     logo = LoadTexture("assets/logo.png");
     GenTextureMipmaps(&logo);
     SetTextureFilter(logo, TEXTURE_FILTER_TRILINEAR);
 
-    while (!WindowShouldClose()) {
-        float dt = GetFrameTime();
-        if (dt > 0.1f) dt = 0.1f;
-
-        // Ctrl+Q (ou Cmd+Q) fecha o jogo
-        int ctrl = IsKeyDown(KEY_LEFT_CONTROL) || IsKeyDown(KEY_RIGHT_CONTROL) ||
-                   IsKeyDown(KEY_LEFT_SUPER) || IsKeyDown(KEY_RIGHT_SUPER);
-        if (ctrl && IsKeyPressed(KEY_Q)) break;
-
-        // F11 = tela cheia
-        if (IsKeyPressed(KEY_F11)) {
-            if (!IsWindowFullscreen()) {
-                int monitor = GetCurrentMonitor();
-                SetWindowSize(GetMonitorWidth(monitor), GetMonitorHeight(monitor));
-                ToggleFullscreen();
-            } else {
-                ToggleFullscreen();
-                SetWindowSize(1280, 720);
-            }
-        }
-
-        // escala a tela virtual 1600x900 para o tamanho real da janela
-        float sw = GetScreenWidth(), sh = GetScreenHeight();
-        float escala = fminf(sw / LARGURA_VIRTUAL, sh / ALTURA_VIRTUAL);
-        camera.zoom = escala;
-        camera.target = (Vector2){ 0, 0 };
-        camera.rotation = 0;
-        camera.offset = (Vector2){ (sw - LARGURA_VIRTUAL * escala) / 2, (sh - ALTURA_VIRTUAL * escala) / 2 };
-        borda_esq = -camera.offset.x / escala;
-        borda_dir = (sw - camera.offset.x) / escala;
-        Vector2 mouse = GetScreenToWorld2D(GetMousePosition(), camera);
-
-        SetMouseCursor(MOUSE_CURSOR_DEFAULT);
-        BeginDrawing();
-        ClearBackground(COR_FUNDO);
-        BeginMode2D(camera);
-
-        switch (tela) {
-            case TELA_INICIO:  tela_inicio(mouse, dt);  break;
-            case TELA_NIVEL:   tela_nivel(mouse, dt);   break;
-            case TELA_JOGO:    tela_jogo(mouse, dt);    break;
-            case TELA_VITORIA: tela_vitoria(mouse, dt); break;
-            case TELA_RANKING: tela_ranking(mouse, dt); break;
-        }
-
-        EndMode2D();
-        EndDrawing();
+#ifdef __EMSCRIPTEN__
+    // No navegador quem repete o loop é o próprio navegador (uma vez por quadro).
+    // Antes, monta a pasta /salvos guardada no navegador e carrega o ranking.
+    EM_ASM(
+        FS.mkdir('/salvos');
+        FS.mount(IDBFS, {}, '/salvos');
+        FS.syncfs(true, function (erro) {});
+    );
+    emscripten_set_main_loop(desenhar_quadro, 0, 1);
+#else
+    while (!WindowShouldClose() && !quer_sair) {
+        desenhar_quadro();
     }
+#endif
 
     if (jogo != NULL) finalizar_jogo(&jogo);
     UnloadTexture(logo);

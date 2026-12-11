@@ -50,7 +50,21 @@ raylib:
 	git clone --depth 1 --branch 5.5 https://github.com/raysan5/raylib.git raylib
 	$(MAKE) -C raylib/src PLATFORM=PLATFORM_DESKTOP
 
+# ---------------- versão para NAVEGADOR (site) ----------------
+# Precisa do Emscripten ativado (source ../emsdk/emsdk_env.sh).
+# 1a vez: make raylib-web   |   depois: make web
+raylib-web:
+	mkdir -p raylib/web
+	$(MAKE) -C raylib/src PLATFORM=PLATFORM_WEB RAYLIB_RELEASE_PATH=$(CURDIR)/raylib/web -B
+
+web:
+	mkdir -p web
+	emcc -Os -Wall -DPLATFORM_WEB -Iraylib/src $(ARQUIVOS_GUI) raylib/web/libraylib.a \
+	    -o web/index.html --shell-file web_shell.html --preload-file assets \
+	    -s USE_GLFW=3 -s ALLOW_MEMORY_GROWTH=1 -s FORCE_FILESYSTEM=1 -lidbfs.js
+
 clean:
 	rm -f $(EXEC) $(EXEC_GUI)
+	rm -rf web
 
-.PHONY: all run gui run-gui clean
+.PHONY: all run gui run-gui raylib-web web clean
